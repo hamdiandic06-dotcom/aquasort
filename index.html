@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AquaSort Pro (v1.1.0)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Temel tipografi ve dokunmatik iyileştirmeleri */
+    :root {
+      --bg-primary: #070b14;
+      --bg-secondary: rgba(23, 33, 56, 0.72);
+      --bg-card: rgba(20, 29, 49, 0.78);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --border-soft: rgba(255, 255, 255, 0.14);
+      --tube-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.08) 100%);
+      --tube-border: rgba(255, 255, 255, 0.38);
+      --tube-highlight: rgba(255, 255, 255, 0.42);
+      --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.48);
+    }
+
+    body.light-theme {
+      --bg-primary: #eef4fb;
+      --bg-secondary: rgba(255, 255, 255, 0.72);
+      --bg-card: rgba(255, 255, 255, 0.84);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --border-soft: rgba(15, 23, 42, 0.12);
+      --tube-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.72) 100%);
+      --tube-border: rgba(15, 23, 42, 0.24);
+      --tube-highlight: rgba(255, 255, 255, 0.9);
+      --shadow-card: 0 14px 32px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* Arka plan yumuşak atmosferi ve yüzen ışık küreleri */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.18), transparent 44%),
+        radial-gradient(circle at 84% 24%, rgba(139, 92, 246, 0.15), transparent 46%),
+        radial-gradient(circle at 50% 88%, rgba(236, 72, 153, 0.13), transparent 48%);
+    }
+
+    body.light-theme .ambient-bg {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(2, 132, 199, 0.14), transparent 44%),
+        radial-gradient(circle at 84% 24%, rgba(124, 58, 237, 0.11), transparent 46%),
+        radial-gradient(circle at 50% 88%, rgba(236, 72, 153, 0.1), transparent 48%);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      max-width: 580px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #screen-game:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      height: 100%;
+      justify-content: space-between;
+    }
+
+    #tubes-board {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      align-content: center;
+    }
+
+    .surface-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Sıvı akış ve sıçrama efektleri için tam ekran üst katman */
+    #pour-fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 45;
+    }
+
+    /* Tüp ve sıvı görselleri */
+    .tube-unit {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: 50% 18%;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+      cursor: pointer;
+      will-change: transform;
+    }
+
+    .tube-unit.selected {
+      transform: translateY(-20px) scale(1.04);
+      z-index: 20;
+    }
+
+    .tube-unit.deselect-return {
+      transform: translateY(0) scale(1);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 25;
+    }
+
+    .tube-unit.is-pouring-source {
+      z-index: 40;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tube-unit.pouring-target {
+      transform: scale(1.04);
+      z-index: 15;
+    }
+
+    .tube-rim {
+      width: 114%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--tube-border);
+      margin-bottom: -2px;
+      z-index: 5;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      transition: background-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .tube-unit.selected .tube-rim,
+    .tube-unit.is-pouring-source .tube-rim {
+      background: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+    }
+
+    .tube-unit.completed .tube-rim {
+      background: #10b981;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.8);
+    }
+
+    .tube-body {
+      position: relative;
+      width: 46px;
+      height: 154px;
+      border: 2.5px solid var(--tube-border);
+      border-top: none;
+      border-radius: 0 0 23px 23px;
+      background: var(--tube-glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column-reverse;
+      box-shadow:
+        inset 0 -8px 16px rgba(0, 0, 0, 0.2),
+        inset 3px 0 8px rgba(255, 255, 255, 0.14),
+        0 10px 22px rgba(0, 0, 0, 0.25);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    @media (min-width: 420px) {
+      .tube-body {
+        width: 50px;
+        height: 168px;
+        border-radius: 0 0 25px 25px;
+      }
+    }
+
+    .tube-unit.selected .tube-body,
+    .tube-unit.is-pouring-source .tube-body {
+      border-color: #38bdf8;
+      box-shadow:
+        0 14px 30px rgba(56, 189, 248, 0.38),
+        inset 0 -8px 16px rgba(0, 0, 0, 0.2);
+    }
+
+    .tube-unit.completed .tube-body {
+      border-color: #10b981;
+      box-shadow: 0 12px 26px rgba(16, 185, 129, 0.36);
+    }
+
+    /* Cam yansıması */
+    .tube-body::after {
+      content: '';
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: 6px;
+      height: 86%;
+      border-radius: 999px;
+      background: linear-gradient(to bottom, var(--tube-highlight), transparent);
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* Sıvı katmanı ve dalga efekti */
+    .liquid-segment {
+      position: relative;
+      width: 100%;
+      height: 25%;
+      transition: height 0.08s linear, background-color 0.2s ease;
+      overflow: visible;
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.22), inset 0 -3px 8px rgba(0, 0, 0, 0.18);
+    }
+
+    .liquid-segment.top-layer::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: -12%;
+      width: 124%;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.36);
+      animation: waveMove 2.1s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .liquid-segment.top-layer.rippling::before {
+      animation: rippleSplash 0.35s ease-in-out infinite;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    /* Tamamlanan tüp parıltı mührü */
+    .tube-check-badge {
+      position: absolute;
+      top: 10px;
+      right: 6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.92);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.6);
+      z-index: 7;
+      animation: popIn 0.25s ease-out forwards;
+    }
+
+    @keyframes waveMove {
+      0%, 100% {
+        transform: translateX(-4%) scaleY(0.85);
+      }
+      50% {
+        transform: translateX(4%) scaleY(1.15);
+      }
+    }
+
+    @keyframes rippleSplash {
+      0%, 100% {
+        transform: translateX(-8%) scaleY(0.75) scaleX(1.04);
+      }
+      50% {
+        transform: translateX(8%) scaleY(1.45) scaleX(0.96);
+      }
+    }
+
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.92) translateY(8px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    @keyframes invalidShake {
+      0%, 100% {
+        transform: translateX(0);
+      }
+      20% {
+        transform: translateX(-7px) rotate(-3deg);
+      }
+      40% {
+        transform: translateX(7px) rotate(3deg);
+      }
+      60% {
+        transform: translateX(-5px) rotate(-2deg);
+      }
+      80% {
+        transform: translateX(5px) rotate(2deg);
+      }
+    }
+
+    .tube-unit.invalid-shake {
+      animation: invalidShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    .tube-unit.invalid-shake .tube-body {
+      border-color: #ef4444;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
+    }
+
+    .tube-unit.invalid-shake .tube-rim {
+      background: #ef4444;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.75);
+    }
+
+    .animate-pop {
+      animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Özel kaydırma çubuğu (seviyeler gridi için) */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg"></div>
+  <canvas id="pour-fx-canvas"></canvas>
+
+  <div id="app" class="app-shell px-3 py-2.5 sm:px-5 sm:py-4">
+    <!-- ÜST SABİT KONTROL ÇUBUĞU -->
+    <header class="flex items-center justify-between gap-2 mb-2 shrink-0">
+      <div class="flex items-center gap-2">
+        <button
+          id="btn-back-home"
+          type="button"
+          class="hidden surface-card rounded-xl px-3 py-2.5 text-sm font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+          aria-label="Ana Ekran"
+        >
+          <span>←</span>
+          <span class="hidden sm:inline">Ana Menü</span>
+        </button>
+
+        <div id="header-brand" class="flex items-center gap-2">
+          <span class="text-lg sm:text-xl font-black tracking-tight bg-gradient-to-r from-sky-400 via-indigo-400 to-pink-400 bg-clip-text text-transparent">
+            AquaSort Pro
+          </span>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-400/30">
+            v1.1.0
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Ses Aç / Kapat -->
+        <button
+          id="btn-sound-toggle"
+          type="button"
+          class="surface-card rounded-xl w-11 h-11 flex items-center justify-center text-lg active:scale-95 transition cursor-pointer"
+          title="Ses Efektleri"
+          aria-label="Ses Efektleri Aç/Kapat"
+        >
+          🔊
+        </button>
+
+        <!-- Karanlık / Aydınlık Tema -->
+        <button
+          id="btn-theme-toggle"
+          type="button"
+          class="surface-card rounded-xl w-11 h-11 flex items-center justify-center text-lg active:scale-95 transition cursor-pointer"
+          title="Tema Değiştir"
+          aria-label="Karanlık veya Aydınlık Tema"
+        >
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <!-- BİLDİRİM / NADİR HEDİYE TOAST ALANI -->
+    <div
+      id="toast-banner"
+      class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md rounded-2xl px-4 py-3 text-center text-sm font-bold shadow-2xl border border-amber-400/40 bg-slate-900/95 text-amber-300 backdrop-blur-md"
+    ></div>
+
+    <!-- 1. ANA EKRAN -->
+    <section id="screen-home" class="flex-1 flex flex-col items-center justify-center text-center px-2">
+      <div class="surface-card w-full rounded-3xl p-6 sm:p-8 flex flex-col items-center animate-pop">
+        <!-- Renkli Mini Tüpler İkonu -->
+        <div class="flex items-end justify-center gap-2.5 mb-5 h-20" aria-hidden="true">
+          <div class="w-4 h-14 rounded-b-xl border-2 border-sky-300/60 border-t-0 flex flex-col-reverse overflow-hidden bg-white/5">
+            <div class="h-1/3 w-full bg-rose-500"></div>
+            <div class="h-1/3 w-full bg-amber-400"></div>
+            <div class="h-1/3 w-full bg-sky-400"></div>
+          </div>
+          <div class="w-4 h-16 rounded-b-xl border-2 border-sky-300/60 border-t-0 flex flex-col-reverse overflow-hidden bg-white/5 -translate-y-1.5">
+            <div class="h-1/4 w-full bg-emerald-400"></div>
+            <div class="h-1/4 w-full bg-violet-500"></div>
+            <div class="h-1/4 w-full bg-pink-500"></div>
+            <div class="h-1/4 w-full bg-cyan-400"></div>
+          </div>
+          <div class="w-4 h-14 rounded-b-xl border-2 border-sky-300/60 border-t-0 flex flex-col-reverse overflow-hidden bg-white/5">
+            <div class="h-1/2 w-full bg-lime-400"></div>
+            <div class="h-1/2 w-full bg-orange-500"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 mb-1">
+          <h1 class="text-3xl sm:text-4xl font-black tracking-tight">AquaSort Pro</h1>
+          <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/30">
+            v1.1.0
+          </span>
+        </div>
+
+        <p class="text-xs sm:text-sm mb-6" style="color: var(--text-secondary);">
+          Renkli sıvıları doğru tüplere ayır, 250+ bölümü tamamla!
+        </p>
+
+        <!-- Aktif / Açık Seviye Göstergesi -->
+        <div class="w-full rounded-2xl px-4 py-3 mb-6 flex items-center justify-between border" style="background: var(--bg-secondary); border-color: var(--border-soft);">
+          <div class="text-left">
+            <div class="text-[11px] uppercase tracking-wider font-semibold" style="color: var(--text-secondary);">
+              Mevcut Seviye
+            </div>
+            <div id="home-current-level" class="text-lg font-extrabold text-sky-400">
+              Seviye 1
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] uppercase tracking-wider font-semibold" style="color: var(--text-secondary);">
+              Toplam Bölüm
+            </div>
+            <div class="text-sm font-bold">
+              260+ Seviye
+            </div>
+          </div>
+        </div>
+
+        <!-- Ana Menü Butonları -->
+        <div class="w-full flex flex-col gap-3">
+          <button
+            id="btn-play"
+            type="button"
+            class="w-full py-4 px-6 rounded-2xl font-extrabold text-lg text-white bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500 shadow-lg shadow-sky-500/30 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>▶</span>
+            <span id="play-btn-label">Oyna</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button
+              id="btn-levels"
+              type="button"
+              class="py-3.5 px-4 rounded-2xl font-bold text-sm border active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+              style="background: var(--bg-secondary); border-color: var(--border-soft);"
+            >
+              <span>🧩</span>
+              <span>Seviyeler</span>
+            </button>
+
+            <button
+              id="btn-other-games"
+              type="button"
+              class="py-3.5 px-4 rounded-2xl font-bold text-sm border active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+              style="background: var(--bg-secondary); border-color: var(--border-soft);"
+            >
+              <span>🎮</span>
+              <span>Diğer Oyunlar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SEVİYE SEÇİM EKRANI (260 BÖLÜM) -->
+    <section id="screen-levels" class="hidden flex-1 flex-col overflow-hidden">
+      <div class="surface-card rounded-2xl p-3.5 mb-3 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold">Seviye Seçimi</h2>
+          <p id="levels-progress-text" class="text-xs" style="color: var(--text-secondary);">
+            Açık Seviye: 1 / 260
+          </p>
+        </div>
+        <button
+          id="btn-jump-current"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500 text-white active:scale-95 transition cursor-pointer"
+        >
+          Son Seviyeye Git
+        </button>
+      </div>
+
+      <div
+        id="levels-grid"
+        class="custom-scroll flex-1 overflow-y-auto grid grid-cols-5 sm:grid-cols-6 gap-2 pb-4 pr-1 content-start"
+      ></div>
+    </section>
+
+    <!-- 3. OYUN EKRANI -->
+    <section id="screen-game" class="hidden flex-1 min-h-0 flex-col justify-between overflow-hidden pb-3">
+      <!-- Seviye Bilgisi ve Hızlı Yenile -->
+      <div class="flex items-center justify-between px-1 py-1 shrink-0">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="game-level-title" class="text-lg sm:text-xl font-black">Seviye 1</h2>
+            <span id="game-difficulty-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
+              2 Renk
+            </span>
+            <span
+              id="game-mistakes-badge"
+              class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-400/30 tracking-wider"
+              title="Kalan Hata Hakkı"
+            >
+              ❤️❤️❤️
+            </span>
+          </div>
+          <p id="game-status-hint" class="text-xs" style="color: var(--text-secondary);">
+            Bir tüp seç ve aynı renkteki sıvının üstüne dök
+          </p>
+        </div>
+
+        <button
+          id="btn-restart-level"
+          type="button"
+          class="surface-card rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+          title="Bölümü Yeniden Başlat"
+        >
+          <span>↺</span>
+          <span>Sıfırla</span>
+        </button>
+      </div>
+
+      <!-- Tüpler Tahtası -->
+      <div
+        id="tubes-board"
+        class="flex-1 min-h-0 w-full flex flex-wrap items-center justify-center content-center gap-x-3.5 gap-y-5 sm:gap-x-5 sm:gap-y-6 px-2 py-2 overflow-y-auto custom-scroll my-auto"
+      ></div>
+
+      <!-- Alt Jokerler: Geri Al (Undo) ve +1 Tüp -->
+      <div class="grid grid-cols-2 gap-3 pt-2 mt-auto shrink-0">
+        <!-- UNDO BUTONU -->
+        <button
+          id="btn-lifeline-undo"
+          type="button"
+          class="relative surface-card rounded-2xl py-3 px-3.5 flex items-center justify-between active:scale-[0.97] transition cursor-pointer"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-lg font-bold">
+              ↩
+            </span>
+            <div class="text-left">
+              <div class="text-xs sm:text-sm font-extrabold leading-tight">Geri Al</div>
+              <div id="undo-subtext" class="text-[11px]" style="color: var(--text-secondary);">Hamle geri al</div>
+            </div>
+          </div>
+
+          <span
+            id="undo-badge"
+            class="text-xs font-black px-2.5 py-1 rounded-full bg-indigo-500 text-white min-w-[28px] text-center"
+          >
+            3
+          </span>
+        </button>
+
+        <!-- +1 TÜP BUTONU -->
+        <button
+          id="btn-lifeline-tube"
+          type="button"
+          class="relative surface-card rounded-2xl py-3 px-3.5 flex items-center justify-between active:scale-[0.97] transition cursor-pointer"
+        >
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center text-lg font-extrabold">
+              +1
+            </span>
+            <div class="text-left">
+              <div class="text-xs sm:text-sm font-extrabold leading-tight">Ekstra Tüp</div>
+              <div id="tube-subtext" class="text-[11px]" style="color: var(--text-secondary);">Boş tüp ekle</div>
+            </div>
+          </div>
+
+          <span
+            id="tube-badge"
+            class="text-xs font-black px-2.5 py-1 rounded-full bg-cyan-500 text-white min-w-[28px] text-center"
+          >
+            3
+          </span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL 1: DİĞER OYUNLAR -->
+  <div
+    id="modal-other-games"
+    class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="surface-card w-full max-w-md rounded-3xl p-5 sm:p-6 animate-pop">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-black">Diğer Oyunlar</h3>
+        <button
+          id="btn-close-other-games"
+          type="button"
+          class="w-9 h-9 rounded-xl flex items-center justify-center font-bold cursor-pointer"
+          style="background: var(--bg-secondary);"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="rounded-2xl p-6 border mb-4 text-center" style="background: var(--bg-secondary); border-color: var(--border-soft);">
+        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-3xl shadow-sm">
+          🚀
+        </div>
+        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 mb-2">
+          Geliştirme Aşamasında
+        </span>
+        <h4 class="text-lg font-black">Çok Yakında</h4>
+        <p class="text-xs mt-1.5 leading-relaxed" style="color: var(--text-secondary);">
+          Yeni mobil bulmaca ve arcade oyunlarımız çok yakında burada yerini alacak. Takipte kal!
+        </p>
+      </div>
+
+      <button
+        id="btn-done-other-games"
+        type="button"
+        class="w-full py-3 rounded-2xl font-bold text-sm cursor-pointer"
+        style="background: var(--bg-secondary);"
+      >
+        Kapat
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ÖDÜLLÜ REKLAM SİMÜLASYONU -->
+  <div
+    id="modal-reward-ad"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+  >
+    <div class="surface-card w-full max-w-sm rounded-3xl p-6 text-center animate-pop">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl font-black">
+        🎬
+      </div>
+
+      <h3 class="text-lg font-black mb-1">Ödüllü Reklam</h3>
+      <p id="ad-reward-desc" class="text-xs sm:text-sm mb-4" style="color: var(--text-secondary);">
+        Kısa reklam tamamlandığında +1 hak kazanacaksın.
+      </p>
+
+      <!-- İlerleme Çubuğu -->
+      <div class="w-full h-3 rounded-full overflow-hidden mb-3" style="background: var(--bg-secondary);">
+        <div
+          id="ad-progress-bar"
+          class="h-full w-0 bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-200"
+        ></div>
+      </div>
+
+      <div id="ad-timer-label" class="text-xs font-extrabold text-amber-400 mb-5">
+        Reklam izleniyor... 4s
+      </div>
+
+      <button
+        id="btn-cancel-ad"
+        type="button"
+        class="w-full py-2.5 rounded-xl text-xs font-bold border cursor-pointer"
+        style="background: var(--bg-secondary); border-color: var(--border-soft);"
+      >
+        Vazgeç
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: BÖLÜM TAMAMLANDI -->
+  <div
+    id="modal-level-win"
+    class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="surface-card w-full max-w-sm rounded-3xl p-6 text-center animate-pop">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl">
+        🏆
+      </div>
+
+      <h3 id="win-title" class="text-2xl font-black mb-1">Harika!</h3>
+      <p id="win-subtitle" class="text-xs sm:text-sm mb-3" style="color: var(--text-secondary);">
+        Seviye 1 başarıyla tamamlandı!
+      </p>
+
+      <div id="win-gift-box" class="hidden mb-4 rounded-2xl p-3 bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
+        🎁 Şanslı Hediye!
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button
+          id="btn-next-level"
+          type="button"
+          class="w-full py-3.5 rounded-2xl font-extrabold text-base text-white bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition cursor-pointer"
+        >
+          Sonraki Seviye →
+        </button>
+
+        <button
+          id="btn-win-home"
+          type="button"
+          class="w-full py-3 rounded-2xl font-bold text-xs border cursor-pointer"
+          style="background: var(--bg-secondary); border-color: var(--border-soft);"
+        >
+          Ana Menüye Dön
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: 3 HATA / BÖLÜM BAŞARISIZ -->
+  <div
+    id="modal-game-over"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="surface-card w-full max-w-sm rounded-3xl p-6 text-center animate-pop">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-3xl">
+        💔
+      </div>
+
+      <h3 class="text-2xl font-black mb-1">Hata Hakkın Doldu!</h3>
+      <p id="gameover-subtitle" class="text-xs sm:text-sm mb-5" style="color: var(--text-secondary);">
+        Seviye 1 için 3 hata yaptın. Aynı seviyeyi tekrar deneyebilirsin.
+      </p>
+
+      <div class="flex flex-col gap-2.5">
+        <button
+          id="btn-retry-level"
+          type="button"
+          class="w-full py-3.5 rounded-2xl font-extrabold text-base text-white bg-gradient-to-r from-rose-500 to-orange-500 shadow-lg shadow-rose-500/30 active:scale-[0.98] transition cursor-pointer"
+        >
+          ↺ Tekrar Oyna
+        </button>
+
+        <button
+          id="btn-gameover-home"
+          type="button"
+          class="w-full py-3 rounded-2xl font-bold text-xs border cursor-pointer"
+          style="background: var(--bg-secondary); border-color: var(--border-soft);"
+        >
+          Ana Menüye Dön
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * AquaSort Pro (v1.1.0)
+     * Tek dosya, akışkan sıvı animasyonlu, mobil uyumlu Su Sıralama Bulmaca Oyunu.
+     */
+    (function () {
+      'use strict';
+
+      // Sabitler ve Yapılandırma
+      const TOTAL_LEVELS = 260;
+      const TUBE_CAPACITY = 4;
+      const MAX_MISTAKES = 3;
+      const STORAGE_KEY = 'aquasort_pro_v1_state';
+
+      // Birbirinden yüksek kontrastla ayrılan 12 belirgin renk
+      const LIQUID_COLORS = [
+        { id: 'crimson', name: 'Kırmızı', bg: 'linear-gradient(180deg, #ff4d4d 0%, #c81e1e 100%)', hex: '#ef4444' },
+        { id: 'cobalt', name: 'Mavi', bg: 'linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%)', hex: '#2563eb' },
+        { id: 'lemon', name: 'Sarı', bg: 'linear-gradient(180deg, #fde047 0%, #eab308 100%)', hex: '#facc15' },
+        { id: 'emerald', name: 'Yeşil', bg: 'linear-gradient(180deg, #10b981 0%, #047857 100%)', hex: '#059669' },
+        { id: 'purple', name: 'Mor', bg: 'linear-gradient(180deg, #a855f7 0%, #6b21a8 100%)', hex: '#9333ea' },
+        { id: 'orange', name: 'Turuncu', bg: 'linear-gradient(180deg, #fb923c 0%, #c2410c 100%)', hex: '#ea580c' },
+        { id: 'pink', name: 'Pembe', bg: 'linear-gradient(180deg, #f472b6 0%, #be185d 100%)', hex: '#db2777' },
+        { id: 'cyan', name: 'Buz Mavisi', bg: 'linear-gradient(180deg, #22d3ee 0%, #0e7490 100%)', hex: '#06b6d4' },
+        { id: 'lime', name: 'Fıstık Yeşili', bg: 'linear-gradient(180deg, #a3e635 0%, #4d7c0f 100%)', hex: '#65a30d' },
+        { id: 'chocolate', name: 'Kahverengi', bg: 'linear-gradient(180deg, #b45309 0%, #78350f 100%)', hex: '#92400e' },
+        { id: 'silver', name: 'Gümüş Gri', bg: 'linear-gradient(180deg, #cbd5e1 0%, #64748b 100%)', hex: '#94a3b8' },
+        { id: 'magenta', name: 'Bordo', bg: 'linear-gradient(180deg, #be123c 0%, #881337 100%)', hex: '#9f1239' }
+      ];
+
+      // Kayıtlı Kullanıcı Durumu
+      const defaultState = {
+        unlockedLevel: 1,
+        currentLevel: 1,
+        undoCount: 3,
+        extraTubeCount: 3,
+        soundEnabled: true,
+        theme: 'dark'
+      };
+
+      let state = loadState();
+      let activeLevelNumber = state.currentLevel;
+      let tubes = [];
+      let selectedTubeIndex = null;
+      let historyStack = [];
+      let extraTubesAddedThisLevel = 0;
+      let mistakesCount = 0;
+      let isAnimatingPour = false;
+      let toastTimeout = null;
+      let adTimerInterval = null;
+      let pendingAdRewardType = null;
+
+      // Sıvı Akış Efekti Canvas Durumu
+      const fxCanvas = document.getElementById('pour-fx-canvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      let activeStreams = [];
+      let splashParticles = [];
+      let fxLoopRunning = false;
+
+      function resizeFxCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        fxCanvas.width = window.innerWidth * dpr;
+        fxCanvas.height = window.innerHeight * dpr;
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeFxCanvas);
+      resizeFxCanvas();
+
+      // Web Audio API Ses Motoru
+      const SoundEngine = {
+        ctx: null,
+        ensureCtx() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        playTone(freqStart, freqEnd, duration, type = 'sine', gainVal = 0.14) {
+          if (!state.soundEnabled) return;
+          try {
+            this.ensureCtx();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+
+            gain.gain.setValueAtTime(gainVal, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (_) {}
+        },
+        tap() {
+          this.playTone(460, 620, 0.08, 'sine', 0.1);
+        },
+        select() {
+          this.playTone(520, 740, 0.11, 'triangle', 0.12);
+        },
+        pour(unitsCount) {
+          if (!state.soundEnabled) return;
+          const base = 300;
+          for (let i = 0; i < unitsCount; i++) {
+            setTimeout(() => {
+              this.playTone(base + i * 75, base + 220 + i * 85, 0.16, 'sine', 0.14);
+            }, i * 115);
+          }
+        },
+        tubeComplete() {
+          setTimeout(() => this.playTone(587.33, 880, 0.18, 'triangle', 0.15), 40);
+          setTimeout(() => this.playTone(880, 1174.66, 0.24, 'triangle', 0.15), 160);
+        },
+        levelWin() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, n * 1.03, 0.26, 'triangle', 0.16), idx * 110);
+          });
+        },
+        blocked() {
+          this.playTone(210, 145, 0.14, 'sawtooth', 0.09);
+        }
+      };
+
+      // DOM Referansları
+      const els = {
+        screenHome: document.getElementById('screen-home'),
+        screenLevels: document.getElementById('screen-levels'),
+        screenGame: document.getElementById('screen-game'),
+        btnBackHome: document.getElementById('btn-back-home'),
+        headerBrand: document.getElementById('header-brand'),
+        btnSoundToggle: document.getElementById('btn-sound-toggle'),
+        btnThemeToggle: document.getElementById('btn-theme-toggle'),
+        toastBanner: document.getElementById('toast-banner'),
+        homeCurrentLevel: document.getElementById('home-current-level'),
+        playBtnLabel: document.getElementById('play-btn-label'),
+        btnPlay: document.getElementById('btn-play'),
+        btnLevels: document.getElementById('btn-levels'),
+        btnOtherGames: document.getElementById('btn-other-games'),
+        levelsProgressText: document.getElementById('levels-progress-text'),
+        btnJumpCurrent: document.getElementById('btn-jump-current'),
+        levelsGrid: document.getElementById('levels-grid'),
+        gameLevelTitle: document.getElementById('game-level-title'),
+        gameDifficultyBadge: document.getElementById('game-difficulty-badge'),
+        gameMistakesBadge: document.getElementById('game-mistakes-badge'),
+        gameStatusHint: document.getElementById('game-status-hint'),
+        btnRestartLevel: document.getElementById('btn-restart-level'),
+        tubesBoard: document.getElementById('tubes-board'),
+        btnLifelineUndo: document.getElementById('btn-lifeline-undo'),
+        undoBadge: document.getElementById('undo-badge'),
+        undoSubtext: document.getElementById('undo-subtext'),
+        btnLifelineTube: document.getElementById('btn-lifeline-tube'),
+        tubeBadge: document.getElementById('tube-badge'),
+        tubeSubtext: document.getElementById('tube-subtext'),
+        modalOtherGames: document.getElementById('modal-other-games'),
+        btnCloseOtherGames: document.getElementById('btn-close-other-games'),
+        btnDoneOtherGames: document.getElementById('btn-done-other-games'),
+        modalRewardAd: document.getElementById('modal-reward-ad'),
+        adRewardDesc: document.getElementById('ad-reward-desc'),
+        adProgressBar: document.getElementById('ad-progress-bar'),
+        adTimerLabel: document.getElementById('ad-timer-label'),
+        btnCancelAd: document.getElementById('btn-cancel-ad'),
+        modalLevelWin: document.getElementById('modal-level-win'),
+        winTitle: document.getElementById('win-title'),
+        winSubtitle: document.getElementById('win-subtitle'),
+        winGiftBox: document.getElementById('win-gift-box'),
+        btnNextLevel: document.getElementById('btn-next-level'),
+        btnWinHome: document.getElementById('btn-win-home'),
+        modalGameOver: document.getElementById('modal-game-over'),
+        gameoverSubtitle: document.getElementById('gameover-subtitle'),
+        btnRetryLevel: document.getElementById('btn-retry-level'),
+        btnGameOverHome: document.getElementById('btn-gameover-home')
+      };
+
+      // Durum Yükleme ve Kaydetme
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...defaultState };
+          const parsed = JSON.parse(raw);
+          return {
+            unlockedLevel: clampLevel(parsed.unlockedLevel || 1),
+            currentLevel: clampLevel(parsed.currentLevel || parsed.unlockedLevel || 1),
+            undoCount: typeof parsed.undoCount === 'number' ? Math.max(0, parsed.undoCount) : 3,
+            extraTubeCount: typeof parsed.extraTubeCount === 'number' ? Math.max(0, parsed.extraTubeCount) : 3,
+            soundEnabled: parsed.soundEnabled !== false,
+            theme: parsed.theme === 'light' ? 'light' : 'dark'
+          };
+        } catch (_) {
+          return { ...defaultState };
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      function clampLevel(lvl) {
+        return Math.min(TOTAL_LEVELS, Math.max(1, Number(lvl) || 1));
+      }
+
+      // Tema ve Ses Arayüzü Güncelleme
+      function applyThemeAndSoundUI() {
+        if (state.theme === 'light') {
+          document.body.classList.add('light-theme');
+          els.btnThemeToggle.textContent = '☀️';
+        } else {
+          document.body.classList.remove('light-theme');
+          els.btnThemeToggle.textContent = '🌙';
+        }
+        els.btnSoundToggle.textContent = state.soundEnabled ? '🔊' : '🔇';
+        els.btnSoundToggle.style.opacity = state.soundEnabled ? '1' : '0.6';
+      }
+
+      function showToast(message, durationMs = 2600) {
+        els.toastBanner.textContent = message;
+        els.toastBanner.classList.remove('hidden');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          els.toastBanner.classList.add('hidden');
+        }, durationMs);
+      }
+
+      // Ekran Geçiş Yönetimi
+      function switchScreen(screenName) {
+        els.screenHome.classList.add('hidden');
+        els.screenLevels.classList.add('hidden');
+        els.screenGame.classList.add('hidden');
+
+        if (screenName === 'home') {
+          els.screenHome.classList.remove('hidden');
+          els.btnBackHome.classList.add('hidden');
+          els.headerBrand.classList.remove('hidden');
+          updateHomeUI();
+        } else if (screenName === 'levels') {
+          els.screenLevels.classList.remove('hidden');
+          els.btnBackHome.classList.remove('hidden');
+          els.headerBrand.classList.add('hidden');
+          renderLevelsGrid();
+        } else if (screenName === 'game') {
+          els.screenGame.classList.remove('hidden');
+          els.btnBackHome.classList.remove('hidden');
+          els.headerBrand.classList.add('hidden');
+        }
+      }
+
+      function updateHomeUI() {
+        const lvl = clampLevel(state.unlockedLevel);
+        els.homeCurrentLevel.textContent = `Seviye ${lvl}`;
+        els.playBtnLabel.textContent = `Oyna • Seviye ${lvl}`;
+      }
+
+      // Seviyeye Göre Renk Sayısı (İlk 3 seviye öğrenme aşaması: 2 renk + 1 boş tüp)
+      function getColorCountForLevel(levelNum) {
+        if (levelNum <= 3) return 2;
+        if (levelNum <= 7) return 3;
+        if (levelNum <= 15) return 4;
+        if (levelNum <= 30) return 5;
+        if (levelNum <= 55) return 6;
+        if (levelNum <= 85) return 7;
+        if (levelNum <= 120) return 8;
+        if (levelNum <= 160) return 9;
+        if (levelNum <= 200) return 10;
+        if (levelNum <= 235) return 11;
+        return 12;
+      }
+
+      // Deterministik Rastgele Sayı Üreteci (Her seviye her zaman aynı çözülebilir dizilime sahip olur)
+      function createSeededRng(seed) {
+        let s = (seed * 2654435761) >>> 0;
+        return function () {
+          s = (s + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Çözülebilir Seviye Oluşturma (İlk 3 seviye 3 tüp, başlangıçta tek renk tam dolu tüp yok)
+      function generateLevelTubes(levelNum) {
+        const colorCount = getColorCountForLevel(levelNum);
+        const emptyTubesCount = levelNum <= 3 ? 1 : 2;
+        const rng = createSeededRng(levelNum + 101);
+
+        // Renk paleti sırasını deterministik karıştır
+        const palettePool = LIQUID_COLORS.map((_, idx) => idx);
+        if (levelNum > 8) {
+          for (let i = palettePool.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [palettePool[i], palettePool[j]] = [palettePool[j], palettePool[i]];
+          }
+        }
+        const selectedColors = palettePool.slice(0, colorCount);
+
+        let result = [];
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const allUnits = [];
+          selectedColors.forEach((colorIdx) => {
+            for (let k = 0; k < TUBE_CAPACITY; k++) {
+              allUnits.push(colorIdx);
+            }
+          });
+
+          for (let i = allUnits.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [allUnits[i], allUnits[j]] = [allUnits[j], allUnits[i]];
+          }
+
+          result = [];
+          for (let t = 0; t < colorCount; t++) {
+            result.push(allUnits.slice(t * TUBE_CAPACITY, (t + 1) * TUBE_CAPACITY));
+          }
+
+          // Başlangıçta hiçbir tüp tamamen tek renkte olmasın
+          let hasFullSameColor = result.some((tube) => isTubeCompleted(tube));
+          if (hasFullSameColor) {
+            for (let t = 0; t < result.length; t++) {
+              if (isTubeCompleted(result[t])) {
+                const otherIdx = (t + 1) % result.length;
+                const temp = result[t][TUBE_CAPACITY - 1];
+                result[t][TUBE_CAPACITY - 1] = result[otherIdx][TUBE_CAPACITY - 1];
+                result[otherIdx][TUBE_CAPACITY - 1] = temp;
+              }
+            }
+            hasFullSameColor = result.some((tube) => isTubeCompleted(tube));
+          }
+
+          if (!hasFullSameColor) break;
+        }
+
+        // Öğrenme ve yüksek seviyeler için boş tüpleri ekle
+        for (let e = 0; e < emptyTubesCount; e++) {
+          result.push([]);
+        }
+
+        return result;
+      }
+
+      // Tüp Yardımcı Fonksiyonları
+      function getTopColor(tube) {
+        return tube.length > 0 ? tube[tube.length - 1] : null;
+      }
+
+      function getTopSameColorRunCount(tube) {
+        if (tube.length === 0) return 0;
+        const top = getTopColor(tube);
+        let count = 0;
+        for (let i = tube.length - 1; i >= 0; i--) {
+          if (tube[i] === top) count++;
+          else break;
+        }
+        return count;
+      }
+
+      function isTubeCompleted(tube) {
+        if (tube.length !== TUBE_CAPACITY) return false;
+        const first = tube[0];
+        return tube.every((c) => c === first);
+      }
+
+      function checkWinCondition() {
+        return tubes.every((tube) => tube.length === 0 || isTubeCompleted(tube));
+      }
+
+      function canPour(fromIdx, toIdx) {
+        if (fromIdx === null || toIdx === null || fromIdx === toIdx) return false;
+        const source = tubes[fromIdx];
+        const target = tubes[toIdx];
+        if (!source || !target) return false;
+        if (source.length === 0) return false;
+        if (target.length >= TUBE_CAPACITY) return false;
+        if (target.length === 0) return true;
+        return getTopColor(source) === getTopColor(target);
+      }
+
+      function cloneTubes(stateTubes) {
+        return stateTubes.map((t) => [...t]);
+      }
+
+      // Seviyeyi Başlat
+      function startLevel(levelNum) {
+        activeLevelNumber = clampLevel(levelNum);
+        state.currentLevel = activeLevelNumber;
+        saveState();
+
+        tubes = generateLevelTubes(activeLevelNumber);
+        selectedTubeIndex = null;
+        historyStack = [];
+        extraTubesAddedThisLevel = 0;
+        mistakesCount = 0;
+        isAnimatingPour = false;
+
+        const colorCount = getColorCountForLevel(activeLevelNumber);
+        els.gameLevelTitle.textContent = `Seviye ${activeLevelNumber}`;
+        els.gameDifficultyBadge.textContent = activeLevelNumber <= 3
+          ? `Öğrenme • ${colorCount} Renk`
+          : `${colorCount} Renk`;
+        els.gameStatusHint.textContent = 'Bir tüp seç ve aynı renkteki sıvının üstüne dök';
+        updateMistakesUI();
+
+        switchScreen('game');
+        updateLifelinesUI();
+        renderBoard();
+      }
+
+      function updateMistakesUI() {
+        const remaining = Math.max(0, MAX_MISTAKES - mistakesCount);
+        const hearts = '❤️'.repeat(remaining) + '🖤'.repeat(MAX_MISTAKES - remaining);
+        els.gameMistakesBadge.textContent = hearts;
+      }
+
+      function registerMistake(tubeIdx, reasonText) {
+        mistakesCount++;
+        updateMistakesUI();
+        SoundEngine.blocked();
+        triggerInvalidShake(tubeIdx);
+
+        if (mistakesCount >= MAX_MISTAKES) {
+          isAnimatingPour = true;
+          els.gameStatusHint.textContent = '3 hata hakkın doldu!';
+          els.gameoverSubtitle.textContent = `Seviye ${activeLevelNumber} için 3 hata yaptın. Tekrar oyna butonuna basarak bu bölümü baştan oynayabilirsin.`;
+          setTimeout(() => {
+            els.modalGameOver.classList.remove('hidden');
+          }, 420);
+          return true;
+        }
+
+        const remaining = MAX_MISTAKES - mistakesCount;
+        els.gameStatusHint.textContent = `${reasonText} (Kalan hak: ${remaining})`;
+        return false;
+      }
+
+      // Joker Arayüz Güncelleme
+      function updateLifelinesUI() {
+        // Undo rozeti
+        if (state.undoCount > 0) {
+          els.undoBadge.textContent = String(state.undoCount);
+          els.undoBadge.className = 'text-xs font-black px-2.5 py-1 rounded-full bg-indigo-500 text-white min-w-[28px] text-center';
+          els.undoSubtext.textContent = 'Hamle geri al';
+        } else {
+          els.undoBadge.textContent = '🎬 Reklam';
+          els.undoBadge.className = 'text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-center';
+          els.undoSubtext.textContent = '+1 hak kazan';
+        }
+
+        // +1 Tüp rozeti
+        if (state.extraTubeCount > 0) {
+          els.tubeBadge.textContent = String(state.extraTubeCount);
+          els.tubeBadge.className = 'text-xs font-black px-2.5 py-1 rounded-full bg-cyan-500 text-white min-w-[28px] text-center';
+          els.tubeSubtext.textContent = 'Boş tüp ekle';
+        } else {
+          els.tubeBadge.textContent = '🎬 Reklam';
+          els.tubeBadge.className = 'text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-center';
+          els.tubeSubtext.textContent = '+1 hak kazan';
+        }
+      }
+
+      // Tüp Tahtasını Render Et
+      function renderBoard() {
+        els.tubesBoard.innerHTML = '';
+
+        tubes.forEach((tubeColors, idx) => {
+          const completed = isTubeCompleted(tubeColors);
+          const isSelected = selectedTubeIndex === idx;
+
+          const unit = document.createElement('div');
+          unit.className = 'tube-unit';
+          unit.dataset.tubeIdx = String(idx);
+          if (isSelected) unit.classList.add('selected');
+          if (completed) unit.classList.add('completed');
+
+          const rim = document.createElement('div');
+          rim.className = 'tube-rim';
+
+          const body = document.createElement('div');
+          body.className = 'tube-body';
+
+          tubeColors.forEach((colorIdx, layerPos) => {
+            const colorObj = LIQUID_COLORS[colorIdx] || LIQUID_COLORS[0];
+            const seg = document.createElement('div');
+            seg.className = 'liquid-segment';
+            if (layerPos === tubeColors.length - 1) {
+              seg.classList.add('top-layer');
+            }
+            seg.style.background = colorObj.bg;
+            body.appendChild(seg);
+          });
+
+          if (completed) {
+            const check = document.createElement('div');
+            check.className = 'tube-check-badge';
+            check.textContent = '✓';
+            body.appendChild(check);
+          }
+
+          unit.appendChild(rim);
+          unit.appendChild(body);
+          unit.addEventListener('click', () => handleTubeClick(idx));
+          els.tubesBoard.appendChild(unit);
+        });
+      }
+
+      function triggerInvalidShake(idx) {
+        const unit = els.tubesBoard.querySelector(`.tube-unit[data-tube-idx="${idx}"]`);
+        if (!unit) return;
+        unit.classList.remove('invalid-shake');
+        void unit.offsetWidth;
+        unit.classList.add('invalid-shake');
+      }
+
+      // Tüp Tıklama İşleyicisi
+      function handleTubeClick(idx) {
+        if (isAnimatingPour) return;
+
+        if (selectedTubeIndex === null) {
+          if (tubes[idx].length === 0) {
+            registerMistake(idx, 'Boş tüp seçilemez!');
+            return;
+          }
+          selectedTubeIndex = idx;
+          SoundEngine.select();
+          renderBoard();
+          return;
+        }
+
+        // Aynı tüpe tekrar tıklandıysa seçimi kaldır
+        if (selectedTubeIndex === idx) {
+          selectedTubeIndex = null;
+          SoundEngine.tap();
+          renderBoard();
+          return;
+        }
+
+        // Dökme mümkünse uygula
+        if (canPour(selectedTubeIndex, idx)) {
+          performPour(selectedTubeIndex, idx);
+        } else {
+          // Seçili tüp önce hedef tüpün üstüne yaklaşsın, ardından kendi yerine geri dönsün
+          const prevSelectedIdx = selectedTubeIndex;
+          const prevUnit = els.tubesBoard.querySelector(`.tube-unit[data-tube-idx="${prevSelectedIdx}"]`);
+          const targetUnit = els.tubesBoard.querySelector(`.tube-unit[data-tube-idx="${idx}"]`);
+          selectedTubeIndex = null;
+
+          if (prevUnit && targetUnit) {
+            isAnimatingPour = true;
+            const srcRect = prevUnit.getBoundingClientRect();
+            const tgtRect = targetUnit.getBoundingClientRect();
+            const dir = srcRect.left <= tgtRect.left ? 1 : -1;
+
+            const approachX = (tgtRect.left + tgtRect.width / 2 - dir * 16) - (srcRect.left + srcRect.width / 2);
+            const approachY = (tgtRect.top - 24) - (srcRect.top + srcRect.height * 0.18);
+
+            prevUnit.classList.remove('selected');
+            prevUnit.classList.add('is-pouring-source');
+            prevUnit.style.transform = `translate(${approachX}px, ${approachY}px) rotate(${dir * 24}deg)`;
+
+            setTimeout(() => {
+              // Hedef tüp sallansın, elimizdeki tüp yerine geri dönsün
+              prevUnit.classList.remove('is-pouring-source');
+              prevUnit.classList.add('deselect-return');
+              prevUnit.style.transform = '';
+
+              const isGameOver = registerMistake(idx, 'Yanlış hamle! Yalnızca boş veya aynı renge dökebilirsin.');
+
+              setTimeout(() => {
+                prevUnit.classList.remove('deselect-return');
+                if (!isGameOver) {
+                  isAnimatingPour = false;
+                }
+              }, 320);
+            }, 220);
+          } else {
+            registerMistake(idx, 'Yanlış hamle! Yalnızca boş veya aynı renge dökebilirsin.');
+          }
+        }
+      }
+
+      // Canvas Üzerinde Akışkan Sıvı İpi & Sıçrama Damlacıkları Döngüsü
+      function startPourFxLoop() {
+        if (fxLoopRunning) return;
+        fxLoopRunning = true;
+
+        function tick() {
+          fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+          // Aktif akış iplerini çiz
+          for (let i = activeStreams.length - 1; i >= 0; i--) {
+            const st = activeStreams[i];
+            if (!st.active && st.progress <= 0) {
+              activeStreams.splice(i, 1);
+              continue;
+            }
+
+            if (st.active) {
+              st.progress = Math.min(1, st.progress + 0.14);
+            } else {
+              st.progress = Math.max(0, st.progress - 0.16);
+            }
+
+            const curEndX = st.startX + (st.endX - st.startX) * st.progress;
+            const curEndY = st.startY + (st.endY - st.startY) * st.progress;
+            const ctrlX = (st.startX + curEndX) * 0.5 + (st.dir * 8);
+            const ctrlY = st.startY + (curEndY - st.startY) * 0.25;
+
+            fxCtx.save();
+            fxCtx.beginPath();
+            fxCtx.moveTo(st.startX, st.startY);
+            fxCtx.quadraticCurveTo(ctrlX, ctrlY, curEndX, curEndY);
+            fxCtx.strokeStyle = st.hex;
+            fxCtx.lineWidth = st.width;
+            fxCtx.lineCap = 'round';
+            fxCtx.shadowColor = st.hex;
+            fxCtx.shadowBlur = 10;
+            fxCtx.stroke();
+
+            // Akış içindeki parlak ışık çizgisi
+            fxCtx.beginPath();
+            fxCtx.moveTo(st.startX, st.startY);
+            fxCtx.quadraticCurveTo(ctrlX, ctrlY, curEndX, curEndY);
+            fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            fxCtx.lineWidth = Math.max(2, st.width * 0.34);
+            fxCtx.lineCap = 'round';
+            fxCtx.stroke();
+            fxCtx.restore();
+
+            // Hedef yüzeye çarptıkça sıçrama damlacıkları üret
+            if (st.active && st.progress > 0.78 && Math.random() < 0.75) {
+              splashParticles.push({
+                x: st.endX + (Math.random() - 0.5) * 14,
+                y: st.endY,
+                vx: (Math.random() - 0.5) * 3.2,
+                vy: -1.8 - Math.random() * 2.6,
+                r: 1.8 + Math.random() * 2.2,
+                alpha: 0.95,
+                hex: st.hex
+              });
+            }
+          }
+
+          // Sıçrama damlacıklarını güncelle ve çiz
+          for (let i = splashParticles.length - 1; i >= 0; i--) {
+            const p = splashParticles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.22; // yerçekimi
+            p.alpha -= 0.045;
+
+            if (p.alpha <= 0) {
+              splashParticles.splice(i, 1);
+              continue;
+            }
+
+            fxCtx.save();
+            fxCtx.globalAlpha = p.alpha;
+            fxCtx.fillStyle = p.hex;
+            fxCtx.beginPath();
+            fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            fxCtx.fill();
+            fxCtx.restore();
+          }
+
+          if (activeStreams.length > 0 || splashParticles.length > 0) {
+            requestAnimationFrame(tick);
+          } else {
+            fxLoopRunning = false;
+            fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          }
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      // Gerçekçi Eğilme + Sıvı Akışı + Kademeli Dolum Animasyonu
+      function performPour(fromIdx, toIdx) {
+        const source = tubes[fromIdx];
+        const target = tubes[toIdx];
+        const colorIdx = getTopColor(source);
+        const colorObj = LIQUID_COLORS[colorIdx] || LIQUID_COLORS[0];
+        const availableRun = getTopSameColorRunCount(source);
+        const freeSpace = TUBE_CAPACITY - target.length;
+        const unitsToMove = Math.min(availableRun, freeSpace);
+
+        if (unitsToMove <= 0) return;
+
+        // Hamle geçmişini kaydet
+        historyStack.push(cloneTubes(tubes));
+        isAnimatingPour = true;
+
+        const sourceUnitEl = els.tubesBoard.querySelector(`.tube-unit[data-tube-idx="${fromIdx}"]`);
+        const targetUnitEl = els.tubesBoard.querySelector(`.tube-unit[data-tube-idx="${toIdx}"]`);
+
+        if (!sourceUnitEl || !targetUnitEl) {
+          for (let i = 0; i < unitsToMove; i++) {
+            target.push(source.pop());
+          }
+          selectedTubeIndex = null;
+          isAnimatingPour = false;
+          renderBoard();
+          return;
+        }
+
+        const srcRect = sourceUnitEl.getBoundingClientRect();
+        const tgtRect = targetUnitEl.getBoundingClientRect();
+        const tgtBody = targetUnitEl.querySelector('.tube-body');
+        const tgtBodyRect = tgtBody.getBoundingClientRect();
+
+        // Kaynak tüp hedef tüpün solundaysa sağa eğilir (+1), sağındaysa sola eğilir (-1)
+        const dir = srcRect.left <= tgtRect.left ? 1 : -1;
+        const tiltDeg = dir * 64;
+
+        // Hedef ağız merkezinin biraz üstüne ve yanına konumlan
+        const targetMouthX = tgtBodyRect.left + tgtBodyRect.width / 2;
+        const targetMouthY = tgtBodyRect.top;
+        const desiredSpoutX = targetMouthX - dir * 18;
+        const desiredSpoutY = targetMouthY - 22;
+
+        const srcOriginX = srcRect.left + srcRect.width / 2;
+        const srcOriginY = srcRect.top + srcRect.height * 0.18;
+        const dx = desiredSpoutX - srcOriginX;
+        const dy = desiredSpoutY - srcOriginY;
+
+        sourceUnitEl.classList.remove('selected');
+        sourceUnitEl.classList.add('is-pouring-source');
+        targetUnitEl.classList.add('pouring-target');
+        sourceUnitEl.style.transform = `translate(${dx}px, ${dy}px) rotate(${tiltDeg}deg)`;
+
+        // Hedef tüpte yükselen geçici sıvı katmanını hazırla
+        const prevTop = tgtBody.querySelector('.liquid-segment.top-layer');
+        if (prevTop) prevTop.classList.remove('top-layer');
+
+        const incomingSeg = document.createElement('div');
+        incomingSeg.className = 'liquid-segment top-layer rippling';
+        incomingSeg.style.background = colorObj.bg;
+        incomingSeg.style.height = '0%';
+        tgtBody.appendChild(incomingSeg);
+
+        // Kaynak tüpten eksilecek katmanları seç
+        const srcBody = sourceUnitEl.querySelector('.tube-body');
+        const srcSegs = Array.from(srcBody.querySelectorAll('.liquid-segment'));
+        const drainingSegs = srcSegs.slice(srcSegs.length - unitsToMove);
+
+        // 1. Aşama: Tüp eğildikten sonra sıvı akışını başlat
+        setTimeout(() => {
+          SoundEngine.pour(unitsToMove);
+
+          const startFillRatio = target.length / TUBE_CAPACITY;
+          const endFillRatio = (target.length + unitsToMove) / TUBE_CAPACITY;
+          const streamStartX = targetMouthX - dir * 6;
+          const streamStartY = targetMouthY - 12;
+          const streamEndX = targetMouthX;
+
+          const streamObj = {
+            startX: streamStartX,
+            startY: streamStartY,
+            endX: streamEndX,
+            endY: tgtBodyRect.bottom - tgtBodyRect.height * startFillRatio,
+            hex: colorObj.hex,
+            width: 6.5,
+            dir,
+            progress: 0,
+            active: true
+          };
+
+          activeStreams.push(streamObj);
+          startPourFxLoop();
+
+          const pourDuration = 280 + unitsToMove * 110;
+          const startTime = performance.now();
+
+          function animateDrainAndFill(now) {
+            const t = Math.min(1, (now - startTime) / pourDuration);
+            const eased = 1 - Math.pow(1 - t, 2);
+
+            // Hedef katman yükselir
+            const addedHeightPct = unitsToMove * 25 * eased;
+            incomingSeg.style.height = `${addedHeightPct}%`;
+
+            // Akışın temas noktası sıvı yüzeyiyle birlikte yukarı çıkar
+            const currentFillRatio = startFillRatio + (endFillRatio - startFillRatio) * eased;
+            streamObj.endY = tgtBodyRect.bottom - tgtBodyRect.height * currentFillRatio + 3;
+
+            // Kaynaktaki ilgili katmanlar kademeli küçülür
+            const remainingUnits = unitsToMove * (1 - eased);
+            drainingSegs.forEach((segEl, idx) => {
+              const unitFill = Math.max(0, Math.min(1, remainingUnits - idx));
+              segEl.style.height = `${unitFill * 25}%`;
+            });
+
+            if (t < 1) {
+              requestAnimationFrame(animateDrainAndFill);
+            } else {
+              // Akışı durdur ve tüpü eski yerine döndür
+              streamObj.active = false;
+              incomingSeg.classList.remove('rippling');
+
+              for (let i = 0; i < unitsToMove; i++) {
+                target.push(source.pop());
+              }
+
+              sourceUnitEl.style.transform = '';
+              sourceUnitEl.classList.remove('is-pouring-source');
+              targetUnitEl.classList.remove('pouring-target');
+
+              setTimeout(() => {
+                selectedTubeIndex = null;
+                isAnimatingPour = false;
+                renderBoard();
+
+                if (isTubeCompleted(target)) {
+                  SoundEngine.tubeComplete();
+                }
+
+                if (checkWinCondition()) {
+                  handleLevelCompleted();
+                }
+              }, 260);
+            }
+          }
+
+          requestAnimationFrame(animateDrainAndFill);
+        }, 230);
+      }
+
+      // Bölüm Tamamlandığında Çalışır (Nadir Hediye Kontrolü Dahil)
+      function handleLevelCompleted() {
+        SoundEngine.levelWin();
+
+        const nextLvl = clampLevel(activeLevelNumber + 1);
+        if (nextLvl > state.unlockedLevel) {
+          state.unlockedLevel = nextLvl;
+        }
+        state.currentLevel = nextLvl;
+
+        // Zorlu bölümlerde (6 ve üzeri) nadiren (%18 şansla) +1 Undo veya +1 Tüp hediyesi ver
+        let giftMessage = '';
+        if (activeLevelNumber >= 6 && Math.random() < 0.18) {
+          if (Math.random() < 0.5) {
+            state.undoCount += 1;
+            giftMessage = '🎁 Nadir Bölüm Hediyesi: +1 Geri Al Hakkı Kazandın!';
+          } else {
+            state.extraTubeCount += 1;
+            giftMessage = '🎁 Nadir Bölüm Hediyesi: +1 Ekstra Tüp Hakkı Kazandın!';
+          }
+        }
+
+        saveState();
+        updateLifelinesUI();
+
+        els.winTitle.textContent = activeLevelNumber >= TOTAL_LEVELS ? 'Tüm Bölümler Bitti!' : 'Tebrikler!';
+        els.winSubtitle.textContent = `Seviye ${activeLevelNumber} başarıyla tamamlandı!`;
+
+        if (giftMessage) {
+          els.winGiftBox.textContent = giftMessage;
+          els.winGiftBox.classList.remove('hidden');
+        } else {
+          els.winGiftBox.classList.add('hidden');
+        }
+
+        els.btnNextLevel.textContent =
+          activeLevelNumber >= TOTAL_LEVELS ? '1. Seviyeden Tekrar Oyna' : `Seviye ${nextLvl} →`;
+
+        els.modalLevelWin.classList.remove('hidden');
+      }
+
+      // Joker Kullanımı: Geri Al (Undo)
+      function handleUndoClick() {
+        if (isAnimatingPour) return;
+
+        if (state.undoCount <= 0) {
+          openRewardAdModal('undo');
+          return;
+        }
+
+        if (historyStack.length === 0) {
+          SoundEngine.blocked();
+          showToast('Geri alınacak bir hamle yok.', 1800);
+          return;
+        }
+
+        tubes = historyStack.pop();
+        selectedTubeIndex = null;
+        state.undoCount = Math.max(0, state.undoCount - 1);
+        saveState();
+        updateLifelinesUI();
+        SoundEngine.tap();
+        renderBoard();
+      }
+
+      // Joker Kullanımı: +1 Ekstra Tüp
+      function handleExtraTubeClick() {
+        if (isAnimatingPour) return;
+
+        if (state.extraTubeCount <= 0) {
+          openRewardAdModal('tube');
+          return;
+        }
+
+        if (extraTubesAddedThisLevel >= 2) {
+          SoundEngine.blocked();
+          showToast('Bu bölümde en fazla 2 ekstra tüp ekleyebilirsin.', 2100);
+          return;
+        }
+
+        tubes.push([]);
+        extraTubesAddedThisLevel += 1;
+        selectedTubeIndex = null;
+        state.extraTubeCount = Math.max(0, state.extraTubeCount - 1);
+        saveState();
+        updateLifelinesUI();
+        SoundEngine.select();
+        renderBoard();
+        showToast('🧪 Ekstra boş tüp eklendi!', 1600);
+      }
+
+      // Ödüllü Reklam Simülasyonu
+      function openRewardAdModal(rewardType) {
+        pendingAdRewardType = rewardType;
+        els.adRewardDesc.textContent =
+          rewardType === 'undo'
+            ? 'Kısa reklam tamamlandığında +1 Geri Al hakkı kazanacaksın.'
+            : 'Kısa reklam tamamlandığında +1 Ekstra Tüp hakkı kazanacaksın.';
+
+        els.adProgressBar.style.width = '0%';
+        els.adTimerLabel.textContent = 'Reklam izleniyor... 4s';
+        els.modalRewardAd.classList.remove('hidden');
+
+        if (adTimerInterval) clearInterval(adTimerInterval);
+        const totalMs = 3600;
+        const stepMs = 100;
+        let elapsed = 0;
+
+        adTimerInterval = setInterval(() => {
+          elapsed += stepMs;
+          const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+          const remSec = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+          els.adProgressBar.style.width = `${pct}%`;
+          els.adTimerLabel.textContent =
+            remSec > 0 ? `Reklam izleniyor... ${remSec}s` : 'Ödül tanımlanıyor...';
+
+          if (elapsed >= totalMs) {
+            clearInterval(adTimerInterval);
+            adTimerInterval = null;
+            completeRewardAd();
+          }
+        }, stepMs);
+      }
+
+      function completeRewardAd() {
+        els.modalRewardAd.classList.add('hidden');
+        if (pendingAdRewardType === 'undo') {
+          state.undoCount += 1;
+          showToast('🎉 +1 Geri Al hakkı hesabına eklendi!', 2300);
+        } else if (pendingAdRewardType === 'tube') {
+          state.extraTubeCount += 1;
+          showToast('🎉 +1 Ekstra Tüp hakkı hesabına eklendi!', 2300);
+        }
+        pendingAdRewardType = null;
+        saveState();
+        updateLifelinesUI();
+        SoundEngine.tubeComplete();
+      }
+
+      function cancelRewardAd() {
+        if (adTimerInterval) {
+          clearInterval(adTimerInterval);
+          adTimerInterval = null;
+        }
+        pendingAdRewardType = null;
+        els.modalRewardAd.classList.add('hidden');
+      }
+
+      // Seviyeler Gridini Oluştur
+      function renderLevelsGrid() {
+        els.levelsProgressText.textContent = `Açık Seviye: ${state.unlockedLevel} / ${TOTAL_LEVELS}`;
+        els.levelsGrid.innerHTML = '';
+
+        const frag = document.createDocumentFragment();
+        for (let i = 1; i <= TOTAL_LEVELS; i++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isUnlocked = i <= state.unlockedLevel;
+          const isCurrent = i === state.unlockedLevel;
+
+          btn.className = 'aspect-square rounded-2xl font-extrabold text-xs sm:text-sm flex flex-col items-center justify-center border transition active:scale-95';
+
+          if (isCurrent) {
+            btn.className += ' bg-sky-500 text-white border-sky-400 shadow-md shadow-sky-500/30 cursor-pointer';
+            btn.innerHTML = `<span>${i}</span><span class="text-[9px] font-bold opacity-90">AKTİF</span>`;
+          } else if (isUnlocked) {
+            btn.className += ' border-emerald-500/35 bg-emerald-500/10 text-emerald-400 cursor-pointer';
+            btn.innerHTML = `<span>${i}</span><span class="text-[9px]">✓</span>`;
+          } else {
+            btn.className += ' opacity-45 cursor-not-allowed';
+            btn.style.background = 'var(--bg-secondary)';
+            btn.style.borderColor = 'var(--border-soft)';
+            btn.innerHTML = `<span>${i}</span><span class="text-[9px]">🔒</span>`;
+          }
+
+          if (isUnlocked) {
+            btn.addEventListener('click', () => {
+              SoundEngine.tap();
+              startLevel(i);
+            });
+          } else {
+            btn.addEventListener('click', () => {
+              SoundEngine.blocked();
+              showToast(`Seviye ${i} henüz kilitli. Önce önceki bölümleri tamamla.`, 1800);
+            });
+          }
+
+          frag.appendChild(btn);
+        }
+        els.levelsGrid.appendChild(frag);
+      }
+
+      // Olay Dinleyicileri (Event Listeners)
+      els.btnThemeToggle.addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyThemeAndSoundUI();
+        SoundEngine.tap();
+      });
+
+      els.btnSoundToggle.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        applyThemeAndSoundUI();
+        if (state.soundEnabled) SoundEngine.tap();
+      });
+
+      els.btnBackHome.addEventListener('click', () => {
+        if (isAnimatingPour) return;
+        SoundEngine.tap();
+        switchScreen('home');
+      });
+
+      els.btnPlay.addEventListener('click', () => {
+        SoundEngine.select();
+        startLevel(state.unlockedLevel);
+      });
+
+      els.btnLevels.addEventListener('click', () => {
+        SoundEngine.tap();
+        switchScreen('levels');
+      });
+
+      els.btnJumpCurrent.addEventListener('click', () => {
+        SoundEngine.tap();
+        const activeBtn = els.levelsGrid.children[state.unlockedLevel - 1];
+        if (activeBtn) {
+          activeBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+
+      els.btnOtherGames.addEventListener('click', () => {
+        SoundEngine.tap();
+        els.modalOtherGames.classList.remove('hidden');
+      });
+
+      els.btnCloseOtherGames.addEventListener('click', () => {
+        SoundEngine.tap();
+        els.modalOtherGames.classList.add('hidden');
+      });
+
+      els.btnDoneOtherGames.addEventListener('click', () => {
+        SoundEngine.tap();
+        els.modalOtherGames.classList.add('hidden');
+      });
+
+      els.btnRestartLevel.addEventListener('click', () => {
+        if (isAnimatingPour) return;
+        SoundEngine.tap();
+        startLevel(activeLevelNumber);
+        showToast(`Seviye ${activeLevelNumber} sıfırlandı.`, 1400);
+      });
+
+      els.btnLifelineUndo.addEventListener('click', handleUndoClick);
+      els.btnLifelineTube.addEventListener('click', handleExtraTubeClick);
+      els.btnCancelAd.addEventListener('click', cancelRewardAd);
+
+      els.btnNextLevel.addEventListener('click', () => {
+        els.modalLevelWin.classList.add('hidden');
+        SoundEngine.select();
+        const targetLvl = activeLevelNumber >= TOTAL_LEVELS ? 1 : activeLevelNumber + 1;
+        startLevel(targetLvl);
+      });
+
+      els.btnWinHome.addEventListener('click', () => {
+        els.modalLevelWin.classList.add('hidden');
+        SoundEngine.tap();
+        switchScreen('home');
+      });
+
+      els.btnRetryLevel.addEventListener('click', () => {
+        els.modalGameOver.classList.add('hidden');
+        SoundEngine.select();
+        startLevel(activeLevelNumber);
+      });
+
+      els.btnGameOverHome.addEventListener('click', () => {
+        els.modalGameOver.classList.add('hidden');
+        SoundEngine.tap();
+        switchScreen('home');
+      });
+
+      // Uygulamayı Başlat (Ana Ekrandan Başlar)
+      applyThemeAndSoundUI();
+      switchScreen('home');
+    })();
+  </script>
+</body>
+</html>
